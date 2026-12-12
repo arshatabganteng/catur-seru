@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Catur</title>
-<meta name="claude:search" content="Game catur online yang bisa dimainkan di browser. Main melawan komputer (tiga level) atau dua pemain, lengkap dengan aturan resmi, jam catur, daftar langkah, dan tema papan. Tampilan gelap bernuansa ruang turnamen.">
+<meta name="claude:search" content="Game catur online yang bisa dimainkan di browser. Main melawan komputer (tiga level) dua pemain di satu layar, atau online dengan kode room, lengkap dengan aturan resmi, jam catur, daftar langkah, dan tema papan. Tampilan gelap bernuansa ruang turnamen.">
 <style>
 :root{--bg:#0e1a1f;--pn:#15262d;--ln:#27404a;--tx:#e6eef0;--mu:#8fa6ad;--ac:#f2b84b;--l:#dee3e6;--d:#7f9aa6;--hl:rgba(242,184,75,.55);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef2f3;--pn:#fff;--ln:#cfdadd;--tx:#13242a;--mu:#5b7279;color-scheme:light}}
@@ -51,6 +51,7 @@ aside{display:flex;flex-direction:column;gap:12px;min-width:0}
 label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu)}
 select,button.b2{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px}
 button.b2{cursor:pointer;font-weight:600}button.b2:hover{border-color:var(--ac)}button.pr{background:var(--ac);color:#201500;border-color:var(--ac)}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px;min-width:0;width:100%;text-transform:uppercase}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 @media(max-width:820px){main{grid-template-columns:1fr;justify-items:center;padding:10px}aside{width:var(--bs,92vw);max-width:560px}}
 </style>
@@ -76,6 +77,7 @@ button.b2{cursor:pointer;font-weight:600}button.b2:hover{border-color:var(--ac)}
 <button class="b2" id="fl">Putar papan</button>
 <button class="b2" id="rs">Menyerah</button>
 </div>
+<div class="card ctl" id="ol"><b style="grid-column:1/-1">Main online</b><button class="b2 pr" id="mk">Buat room</button><div style="display:flex;gap:6px"><input id="cd" maxlength="5" placeholder="Kode room" aria-label="Kode room"><button class="b2" id="jn">Gabung</button></div><div id="olm" style="grid-column:1/-1;color:var(--mu);font-size:13px"></div></div>
 </aside>
 </main>
 <script>
@@ -128,6 +130,7 @@ function san(s,m,L){const p=s.b[m.f],t=up(p),ns=app(s,m),F=i=>'abcdefgh'[i&7],Rk
 const key=s=>s.b.map(x=>x||'.').join('')+s.turn+s.cs+s.ep;
 function status(){const L=legal(S),c=chk(S,S.turn);
  if(end)return{o:1,t:end};
+ if(mode==='on'&&!opp)return{o:0,t:'Menunggu lawan bergabung…'};
  if(!L.length)return c?{o:1,t:'Skakmat! '+(S.turn==='w'?'Hitam':'Putih')+' menang'}:{o:1,t:'Remis: stalemate'};
  if(S.hm>=100)return{o:1,t:'Remis: aturan 50 langkah'};
  const ps=S.b.filter(Boolean).map(up).filter(x=>x!=='K');
@@ -148,28 +151,52 @@ function caps(){const I={P:8,N:2,B:2,R:2,Q:1},n={w:{},b:{}};for(const p of S.b)i
  const out={w:'',b:''};let sc=0;
  for(const t of'QRBNP'){const mb=Math.max(0,I[t]-(n.b[t]||0)),mw=Math.max(0,I[t]-(n.w[t]||0));out.w+=(G[t]+'\uFE0E').repeat(mb);out.b+=(G[t]+'\uFE0E').repeat(mw);sc+=(mb-mw)*V[t]}
  return{out,sc:sc/100}}
-function bars(){const{out,sc}=caps(),f=c=>{const ai=mode!=='2p'&&c!==human,adv=c==='w'?sc:-sc;
- return`<span class="nm">${c==='w'?'Putih':'Hitam'}${ai?' (Komputer)':''}</span><span class="cp2 ${c==='w'?'b':'w'}">${out[c]}</span>${adv>0?`<span class="adv">+${adv}</span>`:''}<span class="clk${S.turn===c&&!done?' on':''}" id="c${c}">${fmt(T[c])}</span>`};
+function bars(){const{out,sc}=caps(),f=c=>{const ai=mode==='ai'&&c!==human,me=mode==='on'&&c===human,adv=c==='w'?sc:-sc;
+ return`<span class="nm">${c==='w'?'Putih':'Hitam'}${ai?' (Komputer)':me?' (kamu)':''}</span><span class="cp2 ${c==='w'?'b':'w'}">${out[c]}</span>${adv>0?`<span class="adv">+${adv}</span>`:''}<span class="clk${S.turn===c&&!done?' on':''}" id="c${c}">${fmt(T[c])}</span>`};
  $('tb').innerHTML=f(flip?'w':'b');$('bb').innerHTML=f(flip?'b':'w')}
 function render(){const st=status();done=st.o;const L=legal(S),lm=lasts[lasts.length-1],ck=chk(S,S.turn)?S.b.indexOf(S.turn==='w'?'K':'k'):-1,tg=sel!==null?L.filter(m=>m.f===sel).map(m=>m.t):[];let h='';
  for(let i=0;i<64;i++){const x=flip?63-i:i,r=x>>3,c=x&7,p=S.b[x];
   h+=`<div class="sq ${(r+c)%2?'d':'l'}${x===sel?' sel':''}${lm&&(x===lm.f||x===lm.t)?' lm':''}${x===ck?' ck':''}${tg.includes(x)?(p?' cp':' hn'):''}" data-i="${x}">${i%8===0?`<b class="rk">${8-r}</b>`:''}${i>=56?`<b class="fl">${'abcdefgh'[c]}</b>`:''}${p?`<i class="${col(p)}">${G[up(p)]}\uFE0E</i>`:''}</div>`}
  $('bd').innerHTML=h;$('st').textContent=st.t;$('st').className='card'+(done?' end':'');
  $('mv').innerHTML=sans.map((s,i)=>(i%2?'':`<span class="n">${i/2+1}.</span>`)+`<span>${s}</span>`).join('');$('mv').scrollTop=1e9;bars()}
-function doMove(m){const L=legal(S),sn=san(S,m,L);S=app(S,m);hist.push(S);sans.push(sn);lasts.push(m);sel=null;beep(sn.includes('x')?300:420);render();maybeAI()}
-function maybeAI(){if(mode==='2p'||done||end||S.turn===human)return;busy=true;render();setTimeout(()=>{const m=pick();busy=false;if(m&&!end)doMove(m);else render()},300)}
+function doMove(m){const L=legal(S),sn=san(S,m,L);S=app(S,m);hist.push(S);sans.push(sn);lasts.push(m);if(mode==='on')sync();sel=null;beep(sn.includes('x')?300:420);render();maybeAI()}
+function maybeAI(){if(mode!=='ai'||done||end||S.turn===human)return;busy=true;render();setTimeout(()=>{const m=pick();busy=false;if(m&&!end)doMove(m);else render()},300)}
 function promo(ms){const pm=$('pm');pm.innerHTML='';for(const m of ms){const b=document.createElement('button');b.className=S.turn;b.textContent=G[m.p]+'\uFE0E';b.setAttribute('aria-label','Promosi '+m.p);b.onclick=()=>{pm.hidden=true;doMove(m)};pm.appendChild(b)}pm.hidden=false}
-function click(i){if(busy||done||end||!$('pm').hidden||(mode!=='2p'&&S.turn!==human))return;
+function click(i){if(busy||done||end||!$('pm').hidden||(mode==='on'&&!opp)||(mode!=='2p'&&S.turn!==human))return;
  if(sel!==null){const ms=legal(S).filter(m=>m.f===sel&&m.t===i);if(ms.length){ms[0].p?promo(ms):doMove(ms[0]);return}}
  const p=S.b[i];sel=p&&col(p)===S.turn&&i!==sel?i:null;render()}
 $('bd').onclick=e=>{const q=e.target.closest('.sq');if(q)click(+q.dataset.i)};
-function newGame(){const v=$('mode').value;mode=v==='2p'?'2p':'ai';human=v==='b'?'b':'w';lvl=+$('lvl').value;tm=+$('tm').value;T={w:tm,b:tm};
+function newGame(){leave();const v=$('mode').value;mode=v==='2p'?'2p':'ai';human=v==='b'?'b':'w';lvl=+$('lvl').value;tm=+$('tm').value;T={w:tm,b:tm};
  S=init();hist=[S];sans=[];lasts=[];end=null;sel=null;busy=false;flip=mode==='ai'&&human==='b';$('pm').hidden=true;render();maybeAI()}
+let DB=null,gameRef=null,unsub=null,uid=null,opp=false,code='';
+const enc=m=>m.f+'-'+m.t+'-'+(m.p||'')+'-'+(m.x||''),olm=t=>{$('olm').textContent=t};
+function sync(){if(gameRef)gameRef.update({moves:lasts.map(enc)}).catch(()=>olm('Langkah gagal terkirim. Muat ulang halaman.'))}
+function leave(){if(unsub){unsub();unsub=null}gameRef=null;opp=false;olm('')}
+function replay(ms){S=init();hist=[S];sans=[];lasts=[];for(const s of ms){const[f,t,p,x]=String(s).split('-'),L=legal(S),m=L.find(q=>q.f===+f&&q.t===+t&&(q.p||'')===p&&(q.x||'')===x);if(!m)break;sans.push(san(S,m,L));S=app(S,m);hist.push(S);lasts.push(m)}}
+async function ready(){if(DB)return true;try{const c=await claude.use('db'),u=await claude.use('user');if(!c||!u)return false;uid=await u.id();DB=c;return !!uid}catch(e){return false}}
+function info(){olm('Room '+code+': kamu '+(human==='w'?'Putih':human==='b'?'Hitam':'penonton')+(opp?'':'. Menunggu lawan, bagikan kode ini.'))}
+function enter(c,color){leave();code=c;mode='on';human=color;tm=0;T={w:0,b:0};flip=color==='b';end=null;sel=null;busy=false;$('pm').hidden=true;S=init();hist=[S];sans=[];lasts=[];
+ gameRef=DB.doc('games/'+c);
+ unsub=gameRef.onSnapshot(sn=>{const d=sn.data();if(!d){olm('Room tidak ditemukan.');return}
+  opp=!!(d.w&&d.b);const ms=Array.isArray(d.moves)?d.moves:[],old=sans.length;
+  if(ms.length>sans.length)replay(ms);
+  end=typeof d.end==='string'?d.end:null;if(ms.length>old&&S.turn===human)beep(360);
+  info();sel=null;render()},()=>olm('Koneksi terputus.'));
+ render();info()}
+const noAcc='Mode online butuh akun yang punya akses kontributor ke halaman ini.';
+$('mk').onclick=async()=>{if(!await ready()){olm(noAcc);return}
+ const c=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');
+ try{await DB.doc('games/'+c).set({w:uid,b:null,moves:[],end:null});enter(c,'w')}catch(e){olm('Gagal membuat room. '+noAcc)}};
+$('jn').onclick=async()=>{const c=$('cd').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!c)return;if(!await ready()){olm(noAcc);return}
+ try{const ref=DB.doc('games/'+c),sn=await ref.get();if(!sn.exists){olm('Room tidak ditemukan.');return}
+  const d=sn.data();let k=d.w===uid?'w':d.b===uid?'b':null;
+  if(!k&&!d.b){await ref.update({b:uid});const s2=await ref.get();k=s2.data().b===uid?'b':null}
+  enter(c,k)}catch(e){olm('Gagal bergabung. '+noAcc)}};
 $('nw').onclick=newGame;$('mode').onchange=$('tm').onchange=newGame;$('lvl').onchange=()=>lvl=+$('lvl').value;
 $('theme').onchange=()=>document.documentElement.dataset.board=$('theme').value;
 $('fl').onclick=()=>{flip=!flip;render()};
-$('un').onclick=()=>{if(busy||hist.length<2)return;do{hist.pop();sans.pop();lasts.pop()}while(mode!=='2p'&&hist.length>1&&hist[hist.length-1].turn!==human);S=hist[hist.length-1];end=null;sel=null;$('pm').hidden=true;render();maybeAI()};
-$('rs').onclick=()=>{if(done||busy)return;const l=mode==='2p'?S.turn:human;end=(l==='w'?'Putih':'Hitam')+' menyerah. '+(l==='w'?'Hitam':'Putih')+' menang';sel=null;render()};
+$('un').onclick=()=>{if(busy||mode==='on'||hist.length<2)return;do{hist.pop();sans.pop();lasts.pop()}while(mode!=='2p'&&hist.length>1&&hist[hist.length-1].turn!==human);S=hist[hist.length-1];end=null;sel=null;$('pm').hidden=true;render();maybeAI()};
+$('rs').onclick=()=>{if(done||busy)return;if(mode==='on'&&!human)return;const l=mode==='2p'?S.turn:human;end=(l==='w'?'Putih':'Hitam')+' menyerah. '+(l==='w'?'Hitam':'Putih')+' menang';if(mode==='on'&&gameRef)gameRef.update({end}).catch(()=>{});sel=null;render()};
 setInterval(()=>{if(!tm||done||end)return;T[S.turn]--;if(T[S.turn]<=0){T[S.turn]=0;end='Waktu '+(S.turn==='w'?'Putih':'Hitam')+' habis. '+(S.turn==='w'?'Hitam':'Putih')+' menang';render();return}const e=$('c'+S.turn);if(e)e.textContent=fmt(T[S.turn])},1000);
 newGame();
 </script>
